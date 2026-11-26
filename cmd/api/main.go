@@ -40,7 +40,7 @@ func main() {
 
 	router := handler.NewRouter(logger, healthHandler, deviceHandler, reportHandler)
 
-	if err := http.ListenAndServe(cfg.Port, router); err != nil {
+	if err := http.ListenAndServe(":"+cfg.Port, router); err != nil {
 		logger.Error("impossible d'écouter sur le port %s: %v", cfg.Port, err)
 		return
 	}
