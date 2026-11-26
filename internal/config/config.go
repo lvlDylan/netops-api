@@ -25,7 +25,7 @@ func LoadConfig() (*Config, error) {
 
 	var config Config
 	if err := envconfig.Process("", &config); err != nil {
-		return nil, fmt.Errorf("impossible de charger la configuration: %w", err)
+		return nil, fmt.Errorf("impossible de charger la configuration: %v", err)
 	}
 
 	return &config, nil

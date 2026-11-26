@@ -25,7 +25,7 @@ func main() {
 
 	db, err := config.NewDatabase(cfg.DSN())
 	if err != nil {
-		logger.Error("échec connexion base de données %w", err)
+		logger.Error("échec connexion base de données %v", err)
 		log.Fatalf("impossible de se connecter à la base de données")
 	}
 	defer db.Close()

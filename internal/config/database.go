@@ -11,7 +11,7 @@ import (
 func NewDatabase(dsn string) (*sql.DB, error) {
 	db, err := sql.Open("mysql", dsn)
 	if err != nil {
-		return nil, fmt.Errorf("erreur lors du parsing de la dsn: %w", err)
+		return nil, fmt.Errorf("erreur lors du parsing de la dsn: %v", err)
 	}
 
 	db.SetMaxOpenConns(25)
@@ -19,7 +19,7 @@ func NewDatabase(dsn string) (*sql.DB, error) {
 	db.SetConnMaxLifetime(5 * time.Minute)
 
 	if err := db.Ping(); err != nil {
-		return nil, fmt.Errorf("erreur lors du ping: %w", err)
+		return nil, fmt.Errorf("erreur lors du ping: %v", err)
 	}
 
 	return db, nil

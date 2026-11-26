@@ -32,12 +32,12 @@ func NewLogger(verbose bool, writeToFile bool) (*Logger, error) {
 		logPath := filepath.Join(os.TempDir(), "netops", "netops-agent.log")
 		logDir := filepath.Dir(logPath)
 		if err := os.MkdirAll(logDir, 0755); err != nil {
-			return nil, fmt.Errorf("erreur lors de la creation du repertoire %s: %w", logDir, err)
+			return nil, fmt.Errorf("erreur lors de la creation du repertoire %s: %v", logDir, err)
 		}
 
 		file, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
 		if err != nil {
-			return nil, fmt.Errorf("erreur lors de la creation du fichier de log %w", err)
+			return nil, fmt.Errorf("erreur lors de la creation du fichier de log %v", err)
 		}
 
 		logFile = file
