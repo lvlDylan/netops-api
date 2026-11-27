@@ -16,44 +16,48 @@ func NewReportRepository(db *sql.DB) *ReportRepository {
 	return &ReportRepository{db: db}
 }
 
-// SaveReport FIXME Fix it since WebSocket communication
-func (r *ReportRepository) SaveReport(ctx context.Context, req domain.RegisterMessage) error {
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("impossible de démarrer la transaction: %v", err)
-	}
-
-	defer func() {
-		_ = tx.Rollback()
-	}()
-
-	deviceQuery := `
-			INSERT INTO device (id, hostname, os, platform, arch)
-			VALUES (?, ?, ?, ?, ?)
-			ON DUPLICATE KEY UPDATE 
-                     hostname = VALUES(hostname),
-                     os = VALUES(os),
-                     platform = VALUES(platform),
-                     arch = VALUES(arch)
-	`
-
-	_, err = tx.ExecContext(ctx, deviceQuery, req.DeviceID, req.Identity.Hostname, req.Identity.OS, req.Identity.Platform, req.Identity.Arch)
+func (r *ReportRepository) UpsertDevice(ctx context.Context, req domain.RegisterMessage) error {
+	query := `
+    		INSERT INTO device (id, hostname, os, platform, arch, agent, ipaddress)
+    		VALUES (?, ?, ?, ?, ?, ? ,?)  
+    		ON DUPLICATE KEY UPDATE
+    		hostname = VALUES(hostname),
+    		os = VALUES(os),
+    		platform = VALUES(platform),
+    		arch = VALUES(arch),
+    		agent = VALUES(agent),
+    		ipaddress = VALUES(ipaddress)
+    		`
+	_, err := r.db.ExecContext(ctx, query,
+		req.DeviceID, req.Identity.Hostname, req.Identity.OS,
+		req.Identity.Platform, req.Identity.Arch, req.Identity.AgentVersion,
+		req.Identity.IPAddress)
 	if err != nil {
 		return fmt.Errorf("échec de l'UPSERT device: %v", err)
 	}
 
+	return nil
+}
+
+func (r *ReportRepository) SaveHeartbeat(ctx context.Context, req domain.HeartbeatMessage) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("impossible de démarrer la transaction: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback()
+	}()
+
 	reportQuery := `
 		INSERT INTO report (
-			send_at, device_id, ip_address, agent_version, uptime_seconds,
+			send_at, device_id, uptime_seconds,
 			mem_usage_percent, mem_used_bytes, mem_total_bytes,
 			cpu_usage_percent, cpu_cores
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
 	`
 	res, err := tx.ExecContext(ctx, reportQuery,
 		req.SendAt,
 		req.DeviceID,
-		req.Identity.IPAddress,
-		req.Identity.AgentVersion,
 		req.Metrics.UptimeSeconds,
 		req.Metrics.MemoryMetrics.UsagePercent,
 		req.Metrics.MemoryMetrics.UsedBytes,
@@ -62,39 +66,40 @@ func (r *ReportRepository) SaveReport(ctx context.Context, req domain.RegisterMe
 		req.Metrics.CPUMetrics.Cores,
 	)
 	if err != nil {
-		return fmt.Errorf("échec de l'INSERT report: %v", err)
+		return fmt.Errorf("échec de l'INSERT report: %w", err)
 	}
 
 	reportID, err := res.LastInsertId()
 	if err != nil {
-		return fmt.Errorf("impossible de récupérer report_id: %v", err)
+		return fmt.Errorf("impossible de récupérer report_id: %w", err)
 	}
 
-	diskQuery := `
-		INSERT INTO disk (report_id, mountpoint, usage_percent, used_bytes, total_bytes)
-		VALUES (?, ?, ?, ?, ?);
-	`
-	stmt, err := tx.PrepareContext(ctx, diskQuery)
-	if err != nil {
-		return fmt.Errorf("erreur de préparation statement disk: %v", err)
-	}
-	defer stmt.Close()
-
-	for _, d := range req.Metrics.DiskMetrics {
-		_, err := stmt.ExecContext(ctx,
-			reportID,
-			d.MountPoint,
-			d.UsagePercent,
-			d.UsedBytes,
-			d.TotalBytes,
-		)
+	if len(req.Metrics.DiskMetrics) > 0 {
+		diskQuery := `
+			INSERT INTO disk (report_id, mountpoint, usage_percent, used_bytes, total_bytes)
+			VALUES (?, ?, ?, ?, ?);
+		`
+		stmt, err := tx.PrepareContext(ctx, diskQuery)
 		if err != nil {
-			return fmt.Errorf("échec d'insertion du disque %s: %v", d.MountPoint, err)
+			return fmt.Errorf("erreur de préparation statement disk: %w", err)
+		}
+		defer stmt.Close()
+
+		for _, d := range req.Metrics.DiskMetrics {
+			if _, err := stmt.ExecContext(ctx,
+				reportID,
+				d.MountPoint,
+				d.UsagePercent,
+				d.UsedBytes,
+				d.TotalBytes,
+			); err != nil {
+				return fmt.Errorf("échec d'insertion du disque %s: %w", d.MountPoint, err)
+			}
 		}
 	}
 
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("échec du commit transaction: %v", err)
+		return fmt.Errorf("échec du commit transaction: %w", err)
 	}
 
 	return nil

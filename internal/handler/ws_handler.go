@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"netops-api/internal/domain"
 	"netops-api/internal/logging"
+	"netops-api/internal/repository"
 	"time"
 
 	"github.com/coder/websocket"
@@ -13,12 +14,14 @@ import (
 
 type WebSocketHandler struct {
 	logger        *logging.Logger
+	repo          *repository.ReportRepository
 	authorization string
 }
 
-func NewWsHandler(logger *logging.Logger, authorization string) *WebSocketHandler {
+func NewWsHandler(logger *logging.Logger, repo *repository.ReportRepository, authorization string) *WebSocketHandler {
 	return &WebSocketHandler{
 		logger:        logger,
+		repo:          repo,
 		authorization: authorization,
 	}
 }
@@ -72,9 +75,9 @@ func (h *WebSocketHandler) HandleAgent(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			register.DeviceID = deviceID
-
-			pretty, _ := json.MarshalIndent(register, "", "  ")
-			h.logger.Debug("[REGISTER] %s :\n%s", deviceID, pretty)
+			if err = h.repo.SaveReport(ctx, register); err != nil {
+				h.logger.Error("erreur lors de la reception d'un register de %s: %v", deviceID, err)
+			}
 		case "heartbeat":
 			var heartbeat domain.HeartbeatMessage
 			if err := json.Unmarshal(message.Payload, &heartbeat); err != nil {

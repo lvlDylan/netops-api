@@ -37,8 +37,9 @@ func main() {
 
 	deviceHandler := handler.NewDeviceHandler(logger, deviceRepo)
 	reportHandler := handler.NewReportHandler(logger, reportRepo)
+	websocketHandler := handler.NewWsHandler(logger, reportRepo, cfg.Authorization)
+
 	healthHandler := handler.NewHealthHandler(logger, db)
-	websocketHandler := handler.NewWsHandler(logger, cfg.Authorization)
 
 	router := handler.NewRouter(logger, healthHandler, deviceHandler, reportHandler, websocketHandler)
 
