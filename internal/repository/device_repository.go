@@ -17,7 +17,7 @@ func NewDeviceRepository(db *sql.DB) *DeviceRepository {
 }
 
 func (r *DeviceRepository) GetDevices(ctx context.Context) ([]domain.Device, error) {
-	query := `SELECT id, hostname, os, platform, arch FROM device`
+	query := `SELECT id, hostname, os, platform, arch, agent, ipaddress FROM device`
 	rows, err := r.db.QueryContext(ctx, query)
 	if err != nil {
 		return nil, fmt.Errorf("erreur lors du SELECT device: %v", err)
@@ -27,7 +27,7 @@ func (r *DeviceRepository) GetDevices(ctx context.Context) ([]domain.Device, err
 	var devices []domain.Device
 	for rows.Next() {
 		var device domain.Device
-		err := rows.Scan(&device.ID, &device.Hostname, &device.OS, &device.Platform, &device.Arch)
+		err := rows.Scan(&device.ID, &device.Hostname, &device.OS, &device.Platform, &device.Arch, &device.AgentVersion, &device.IPAddress)
 		if err != nil {
 			return nil, fmt.Errorf("erreur lors du scan d'une ligne device: %v", err)
 		}
@@ -77,10 +77,10 @@ func (r *DeviceRepository) GetOnlineDevices(ctx context.Context) ([]domain.Devic
 }
 
 func (r *DeviceRepository) GetDeviceByID(ctx context.Context, id string) (*domain.Device, error) {
-	query := `SELECT id, hostname, os, platform, arch FROM device WHERE id=?`
+	query := `SELECT id, hostname, os, platform, arch, agent, ipaddress FROM device WHERE id=?`
 	var device domain.Device
 
-	err := r.db.QueryRowContext(ctx, query, id).Scan(&device.ID, &device.Hostname, &device.OS, &device.Platform, &device.Arch)
+	err := r.db.QueryRowContext(ctx, query, id).Scan(&device.ID, &device.Hostname, &device.OS, &device.Platform, &device.Arch, &device.AgentVersion, &device.IPAddress)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil

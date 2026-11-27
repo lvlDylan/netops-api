@@ -106,7 +106,7 @@ func (r *ReportRepository) SaveHeartbeat(ctx context.Context, req domain.Heartbe
 }
 
 func (r *ReportRepository) GetReports(ctx context.Context) ([]domain.Report, error) {
-	query := `SELECT id, send_at, device_id, ip_address, agent_version, uptime_seconds, mem_usage_percent, mem_used_bytes, mem_total_bytes, cpu_usage_percent, cpu_cores FROM report`
+	query := `SELECT id, send_at, device_id, uptime_seconds, mem_usage_percent, mem_used_bytes, mem_total_bytes, cpu_usage_percent, cpu_cores FROM report`
 	rows, err := r.db.QueryContext(ctx, query)
 	if err != nil {
 		return nil, fmt.Errorf("erreur lors du SELECT report: %v", err)
@@ -118,9 +118,8 @@ func (r *ReportRepository) GetReports(ctx context.Context) ([]domain.Report, err
 		var report domain.Report
 		err := rows.Scan(
 			&report.ID, &report.SendAt, &report.DeviceID,
-			&report.IPAddress, &report.AgentVersion, &report.UptimeSeconds,
-			&report.MemUsagePercent, &report.MemUsedBytes, &report.MemTotalBytes,
-			&report.CPUUsagePercent, &report.CPUCores)
+			&report.UptimeSeconds, &report.MemUsagePercent, &report.MemUsedBytes,
+			&report.MemTotalBytes, &report.CPUUsagePercent, &report.CPUCores)
 		if err != nil {
 			return nil, fmt.Errorf("erreur lors du scan d'une ligne report: %v", err)
 		}
@@ -136,14 +135,13 @@ func (r *ReportRepository) GetReports(ctx context.Context) ([]domain.Report, err
 }
 
 func (r *ReportRepository) GetReportByID(ctx context.Context, id string) (*domain.Report, error) {
-	query := `SELECT id, send_at, device_id, ip_address, agent_version, uptime_seconds, mem_usage_percent, mem_used_bytes, mem_total_bytes, cpu_usage_percent, cpu_cores FROM report WHERE id = ?`
+	query := `SELECT id, send_at, device_id, uptime_seconds, mem_usage_percent, mem_used_bytes, mem_total_bytes, cpu_usage_percent, cpu_cores FROM report WHERE id = ?`
 	var report domain.Report
 
 	err := r.db.QueryRowContext(ctx, query, id).Scan(
 		&report.ID, &report.SendAt, &report.DeviceID,
-		&report.IPAddress, &report.AgentVersion, &report.UptimeSeconds,
-		&report.MemUsagePercent, &report.MemUsedBytes, &report.MemTotalBytes,
-		&report.CPUUsagePercent, &report.CPUCores,
+		&report.UptimeSeconds, &report.MemUsagePercent, &report.MemUsedBytes,
+		&report.MemTotalBytes, &report.CPUUsagePercent, &report.CPUCores,
 	)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -156,7 +154,7 @@ func (r *ReportRepository) GetReportByID(ctx context.Context, id string) (*domai
 }
 
 func (r *ReportRepository) GetReportByDeviceID(ctx context.Context, deviceID string) ([]domain.Report, error) {
-	query := `SELECT id, send_at, device_id, ip_address, agent_version, uptime_seconds, mem_usage_percent, mem_used_bytes, mem_total_bytes, cpu_usage_percent, cpu_cores FROM report WHERE device_id = ?`
+	query := `SELECT id, send_at, device_id, uptime_seconds, mem_usage_percent, mem_used_bytes, mem_total_bytes, cpu_usage_percent, cpu_cores FROM report WHERE device_id = ?`
 	rows, err := r.db.QueryContext(ctx, query, deviceID)
 	if err != nil {
 		return nil, fmt.Errorf("erreur lors du SELECT report: %v", err)
@@ -168,9 +166,8 @@ func (r *ReportRepository) GetReportByDeviceID(ctx context.Context, deviceID str
 		var report domain.Report
 		err := rows.Scan(
 			&report.ID, &report.SendAt, &report.DeviceID,
-			&report.IPAddress, &report.AgentVersion, &report.UptimeSeconds,
-			&report.MemUsagePercent, &report.MemUsedBytes, &report.MemTotalBytes,
-			&report.CPUUsagePercent, &report.CPUCores)
+			&report.UptimeSeconds, &report.MemUsagePercent, &report.MemUsedBytes,
+			&report.MemTotalBytes, &report.CPUUsagePercent, &report.CPUCores)
 		if err != nil {
 			return nil, fmt.Errorf("erreur lors du scan d'une ligne report: %v", err)
 		}
