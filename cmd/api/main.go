@@ -22,6 +22,7 @@ func main() {
 	defer logger.Close()
 
 	logger.Info("démarrage du serveur api")
+	logger.Debug("démarrage du serveur api sur le port : " + cfg.Port)
 
 	db, err := config.NewDatabase(cfg.DSN())
 	if err != nil {
@@ -37,8 +38,9 @@ func main() {
 	deviceHandler := handler.NewDeviceHandler(logger, deviceRepo)
 	reportHandler := handler.NewReportHandler(logger, reportRepo)
 	healthHandler := handler.NewHealthHandler(logger, db)
+	websocketHandler := handler.NewWsHandler(logger, cfg.Authorization)
 
-	router := handler.NewRouter(logger, healthHandler, deviceHandler, reportHandler)
+	router := handler.NewRouter(logger, healthHandler, deviceHandler, reportHandler, websocketHandler)
 
 	if err := http.ListenAndServe(":"+cfg.Port, router); err != nil {
 		logger.Error("impossible d'écouter sur le port %s: %v", cfg.Port, err)

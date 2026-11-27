@@ -18,6 +18,8 @@ type Config struct {
 	DBHost   string `envconfig:"DB_HOST" default:"localhost"`
 	DBPort   string `envconfig:"DB_PORT" default:"3306"`
 	DBName   string `envconfig:"DB_NAME" default:"mariadb"`
+
+	Authorization string `envconfig:"AUTHORIZATION" default:""`
 }
 
 func LoadConfig() (*Config, error) {

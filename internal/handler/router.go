@@ -9,11 +9,12 @@ import (
 
 func NewRouter(logger *logging.Logger,
 	healthHandler *HealthHandler, deviceHandler *DeviceHandler,
-	reportHandler *ReportHandler,
+	reportHandler *ReportHandler, websocketHandler *WebSocketHandler,
 ) http.Handler {
 	mainMux := http.NewServeMux()
 
 	mainMux.HandleFunc("GET /health", healthHandler.Check)
+	mainMux.HandleFunc("GET /ws/agent", websocketHandler.HandleAgent)
 
 	apiMux := http.NewServeMux()
 	apiMux.HandleFunc("GET /devices", deviceHandler.GetDevices)
