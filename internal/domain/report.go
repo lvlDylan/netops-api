@@ -1,6 +1,9 @@
 package domain
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 type Report struct {
 	ID              int       `json:"id"`
@@ -8,7 +11,7 @@ type Report struct {
 	DeviceID        string    `json:"device_id"`
 	IPAddress       string    `json:"ip_address"`
 	AgentVersion    string    `json:"agent_version"`
-	UptimeSeconds   int       `json:"uptime_second"`
+	UptimeSeconds   uint64    `json:"uptime_second"`
 	MemUsagePercent float64   `json:"mem_usage_percent"`
 	MemUsedBytes    uint64    `json:"mem_used_bytes"`
 	MemTotalBytes   uint64    `json:"mem_total_bytes"`
@@ -17,13 +20,12 @@ type Report struct {
 }
 
 type Identity struct {
-	Hostname      string `json:"hostname"`
-	OS            string `json:"os"`
-	Platform      string `json:"platform"`
-	Arch          string `json:"arch"`
-	IPAddress     string `json:"ip_address"`
-	AgentVersion  string `json:"agent_version"`
-	UptimeSeconds uint64 `json:"uptime_seconds"`
+	Hostname     string `json:"hostname"`
+	OS           string `json:"os"`
+	Platform     string `json:"platform"`
+	Arch         string `json:"arch"`
+	IPAddress    string `json:"ip_address"`
+	AgentVersion string `json:"agent_version"`
 }
 
 type CPUMetrics struct {
@@ -45,14 +47,26 @@ type DiskMetrics struct {
 }
 
 type Metrics struct {
+	UptimeSeconds uint64        `json:"uptime_seconds"`
 	CPUMetrics    CPUMetrics    `json:"cpu"`
 	MemoryMetrics MemoryMetrics `json:"memory"`
 	DiskMetrics   []DiskMetrics `json:"disk"`
 }
-
-type ReportRequest struct {
+type RegisterMessage struct {
 	DeviceID string    `json:"device_id"`
-	SendAt   time.Time `json:"send_at"`
 	Identity Identity  `json:"identity"`
+	SendAt   time.Time `json:"send_at"`
 	Metrics  Metrics   `json:"metrics"`
+}
+
+type HeartbeatMessage struct {
+	DeviceID      string    `json:"device_id"`
+	UptimeSeconds uint64    `json:"uptime"`
+	SendAt        time.Time `json:"send_at"`
+	Metrics       Metrics   `json:"metrics"`
+}
+
+type WSMessage struct {
+	Type    string          `json:"type"`
+	Payload json.RawMessage `json:"payload"`
 }

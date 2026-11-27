@@ -16,7 +16,8 @@ func NewReportRepository(db *sql.DB) *ReportRepository {
 	return &ReportRepository{db: db}
 }
 
-func (r *ReportRepository) SaveReport(ctx context.Context, req domain.ReportRequest) error {
+// SaveReport FIXME Fix it since WebSocket communication
+func (r *ReportRepository) SaveReport(ctx context.Context, req domain.RegisterMessage) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("impossible de démarrer la transaction: %v", err)
@@ -53,7 +54,7 @@ func (r *ReportRepository) SaveReport(ctx context.Context, req domain.ReportRequ
 		req.DeviceID,
 		req.Identity.IPAddress,
 		req.Identity.AgentVersion,
-		req.Identity.UptimeSeconds,
+		req.Metrics.UptimeSeconds,
 		req.Metrics.MemoryMetrics.UsagePercent,
 		req.Metrics.MemoryMetrics.UsedBytes,
 		req.Metrics.MemoryMetrics.TotalBytes,

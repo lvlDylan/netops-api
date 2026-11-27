@@ -58,24 +58,36 @@ func (h *WebSocketHandler) HandleAgent(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		var message domain.ReportMessage
+		var message domain.WSMessage
 		if err := json.Unmarshal(data, &message); err != nil {
-			h.logger.Error("erreur lors de la reception d'un payload d'un agent: %v", err)
+			h.logger.Error("erreur lors de la reception d'un message de %s: %v", deviceID, err)
 			continue
 		}
 
-		if message.DeviceID == "" {
-			h.logger.Error("payload invalide: device_id manquant")
-			continue
-		}
+		switch message.Type {
+		case "register":
+			var register domain.RegisterMessage
+			if err := json.Unmarshal(message.Payload, &register); err != nil {
+				h.logger.Error("erreur lors de la réception de register de %s: %v", deviceID, err)
+				continue
+			}
+			register.DeviceID = deviceID
 
-		prettyJSON, err := json.MarshalIndent(message, "", "  ")
-		if err != nil {
-			h.logger.Error("erreur formatage json : %v", err)
-			continue
-		}
+			pretty, _ := json.MarshalIndent(register, "", "  ")
+			h.logger.Debug("[REGISTER] %s :\n%s", deviceID, pretty)
+		case "heartbeat":
+			var heartbeat domain.HeartbeatMessage
+			if err := json.Unmarshal(message.Payload, &heartbeat); err != nil {
+				h.logger.Error("erreur lors de la réception d'un heartbeat de %s: %v", deviceID, err)
+				continue
+			}
+			heartbeat.DeviceID = deviceID
 
-		h.logger.Debug("rapport reçu de %s :\n%s", message.DeviceID, string(prettyJSON))
+			pretty, _ := json.MarshalIndent(heartbeat, "", "  ")
+			h.logger.Debug("[HEARTBEAT] %s :\n%s", deviceID, pretty)
+		default:
+			h.logger.Error("type de message inconnu (%s): %s", deviceID, message.Type)
+		}
 	}
 }
 
