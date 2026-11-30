@@ -8,14 +8,16 @@ import (
 )
 
 type ReportHandler struct {
-	logger *logging.Logger
-	repo   *repository.ReportRepository
+	logger  *logging.Logger
+	repo    *repository.ReportRepository
+	avgRepo *repository.AverageRepository
 }
 
-func NewReportHandler(logger *logging.Logger, repo *repository.ReportRepository) *ReportHandler {
+func NewReportHandler(logger *logging.Logger, repo *repository.ReportRepository, avgRepo *repository.AverageRepository) *ReportHandler {
 	return &ReportHandler{
-		logger: logger,
-		repo:   repo,
+		logger:  logger,
+		repo:    repo,
+		avgRepo: avgRepo,
 	}
 }
 
@@ -81,6 +83,38 @@ func (h *ReportHandler) GetReport(w http.ResponseWriter, r *http.Request) {
 func (h *ReportHandler) GetReportByDeviceID(w http.ResponseWriter, r *http.Request) {
 	deviceID := r.PathValue("deviceID")
 	reports, err := h.repo.GetReportByDeviceID(r.Context(), deviceID)
+	if err != nil {
+		h.logger.Error("échec de la récupération de l'historique de la machine (%s): %v", deviceID, err)
+		respondWithError(w, http.StatusServiceUnavailable, "erreur lors de la récupération des reports de "+deviceID)
+		return
+	}
+
+	if reports == nil {
+		respondWithError(w, http.StatusNotFound, "report introuvable")
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(w).Encode(reports)
+}
+
+func (h *ReportHandler) GetAverageReport(w http.ResponseWriter, r *http.Request) {
+	reports, err := h.avgRepo.GetAverageReports(r.Context())
+	if err != nil {
+		h.logger.Error("échec de la récupération des historiques: %v", err)
+		respondWithError(w, http.StatusServiceUnavailable, "erreur lors de la récupération des historiques")
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(w).Encode(reports)
+}
+
+func (h *ReportHandler) GetAverageReportByDeviceID(w http.ResponseWriter, r *http.Request) {
+	deviceID := r.PathValue("deviceID")
+	reports, err := h.avgRepo.GetAverageByDeviceID(r.Context(), deviceID)
 	if err != nil {
 		h.logger.Error("échec de la récupération de l'historique de la machine (%s): %v", deviceID, err)
 		respondWithError(w, http.StatusServiceUnavailable, "erreur lors de la récupération des reports de "+deviceID)

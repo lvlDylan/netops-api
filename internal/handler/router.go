@@ -27,6 +27,8 @@ func NewRouter(logger *logging.Logger,
 	//Deprecated
 	//apiMux.HandleFunc("GET /report/{id}", reportHandler.GetReportByID)
 	apiMux.HandleFunc("GET /reports/{deviceID}", reportHandler.GetReportByDeviceID)
+	apiMux.HandleFunc("GET /reports/average", reportHandler.GetAverageReport)
+	apiMux.HandleFunc("GET /reports/average/{deviceID}", reportHandler.GetAverageReportByDeviceID)
 
 	// Deprecated -- Now using WebSocket communication
 	//apiMux.HandleFunc("POST /report", reportHandler.InsertReport)

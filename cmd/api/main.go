@@ -35,10 +35,11 @@ func main() {
 
 	reportRepo := repository.NewReportRepository(db)
 	deviceRepo := repository.NewDeviceRepository(db)
+	averageRepo := repository.NewAverageRepository(db)
 	broadcaster := realtime.NewBroadcaster(logger)
 
 	deviceHandler := handler.NewDeviceHandler(logger, deviceRepo)
-	reportHandler := handler.NewReportHandler(logger, reportRepo)
+	reportHandler := handler.NewReportHandler(logger, reportRepo, averageRepo)
 	websocketHandler := handler.NewWsHandler(broadcaster, logger, reportRepo, cfg.Authorization)
 
 	healthHandler := handler.NewHealthHandler(logger, db)
