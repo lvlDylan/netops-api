@@ -1,16 +1,17 @@
-# NetOps API - Documentation de l'API REST
+# NetOps API - Documentation de l'API
 
-Cette API permet d'ingérer et de consulter les métriques système transmises par les agents installés sur les machines.
+Cette API permet de diffuser en temps réel (via WebSocket) et de consulter à la demande (via REST) l'état et les métriques des machines supervisées.
 
-- **Base URL :** `http://<server-host>:8080`
+- **Base URL HTTP :** `http://<server-host>:8080`
+- **Base URL WebSocket :** `ws://<server-host>:8080`
 - **Format des données :** `JSON`
-- **Champs temporels :** Format ISO 8601 / RFC 3339 (ex: `2026-11-09T22:29:36.2613398Z`)
+- **Champs temporels :** Format ISO 8601 / RFC 3339 (ex: `2026-11-30T19:12:23.2613398Z`)
 
 ---
 
 ## Format des Erreurs
 
-Toutes les erreurs renvoyées par l'API partagent la même structure JSON :
+Toutes les erreurs HTTP renvoyées par l'API partagent la même structure JSON :
 
 ```json
 {
@@ -23,34 +24,133 @@ Toutes les erreurs renvoyées par l'API partagent la même structure JSON :
 
 ## Sommaire des Endpoints
 
+### WebSocket (Flux Temps Réel)
+
+| Protocole | Endpoint | Direction | Description |
+| :--- | :--- | :--- | :--- |
+| `WS` | `/ws/dashboard` | Serveur $\rightarrow$ Client | Flux temps réel en lecture seule pour le dashboard (connexions, déconnexions, nouveaux rapports) |
+
+### REST (Consultation)
+
 | Méthode | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/health` | Vérifie l'état de l'API et la connexion DB |
-| `GET` | `/api/devices` | Liste toutes les machines enregistrées |
-| `GET` | `/api/devices/{id}` | Détails d'une machine spécifique |
-| `GET` | `/api/reports` | Liste l'ensemble des historiques de métriques |
-| `GET` | `/api/reports/{id}` | Récupère un rapport spécifique par son ID |
-| `POST` | `/api/report` | Ingestion d'un nouveau rapport (Agent) |
+| `GET` | `/health` | Vérifie l'état de l'API et la connexion à la base de données |
+| `GET` | `/api/devices` | Liste les machines enregistrées (filtrable via `?online=true` ou `?online=false`) |
+| `GET` | `/api/devices/{id}` | Récupère les détails d'une machine spécifique par son ID |
+| `GET` | `/api/reports` | Liste l'ensemble des rapports de métriques enregistrés |
+| `GET` | `/api/reports/{device_id}` | Liste l'historique des rapports d'une machine spécifique |
 
 ---
 
-## Détails des Endpoints
+## Protocole WebSocket — Dashboard (`/ws/dashboard`)
+
+Cet endpoint permet au frontend (dashboard) de s'abonner en lecture seule aux événements système en temps réel sans avoir à interroger périodiquement les routes REST.
+
+- **URL :** `ws://<server-host>:8080/ws/dashboard`
+- **Direction du flux :** Serveur $\rightarrow$ Client (lecture seule)
+
+### Format de l'Enveloppe JSON
+
+Chaque événement poussé par le serveur respecte la structure suivante :
+
+```json
+{
+  "type": "<device_online | device_offline | new_report>",
+  "payload": { ... }
+}
+```
+
+### Événements diffusés
+
+#### 1. Machine connectée (`type: "device_online"`)
+
+Diffusé lorsqu'une machine supervisée passe en ligne.
+
+```json
+{
+  "type": "device_online",
+  "payload": {
+    "device_id": "98b61ed0-dad0-4ae6-8b04-a85d11620001",
+    "hostname": "arch-dylan",
+    "os": "linux",
+    "platform": "Arch Linux",
+    "arch": "amd64",
+    "ip_address": "192.168.1.186",
+    "agent_version": "0.1.2-ALPHA"
+  }
+}
+```
+
+#### 2. Machine déconnectée (`type: "device_offline"`)
+
+Diffusé lorsqu'une machine supervisée passe hors ligne.
+
+```json
+{
+  "type": "device_offline",
+  "payload": {
+    "device_id": "98b61ed0-dad0-4ae6-8b04-a85d11620001",
+    "last_seen_at": "2026-11-30T19:18:10.000000Z"
+  }
+}
+```
+
+#### 3. Nouveau rapport de métriques (`type: "new_report"`)
+
+Diffusé à chaque réception d'un nouveau rapport de métriques. La structure du `payload` est identique aux objets retournés par les endpoints REST `/api/reports`.
+
+```json
+{
+  "type": "new_report",
+  "payload": {
+    "id": 42,
+    "device_id": "98b61ed0-dad0-4ae6-8b04-a85d11620001",
+    "send_at": "2026-11-30T19:15:00.123456Z",
+    "uptime_seconds": 3600,
+    "metrics": {
+      "cpu": {
+        "usage_percent": 36.2,
+        "cores": 6
+      },
+      "memory": {
+        "usage_percent": 44.5,
+        "used_bytes": 7430332416,
+        "total_bytes": 16684941312
+      },
+      "disk": [
+        {
+          "mount_point": "/",
+          "usage_percent": 40.9,
+          "used_bytes": 32577327104,
+          "total_bytes": 83955867648
+        }
+      ]
+    }
+  }
+}
+```
+
+---
+
+## Détails des Endpoints REST
 
 ### 1. Healthcheck
 
-Vérifie que l'API est fonctionnelle et que la connexion à MariaDB est active.
+Vérifie que l'API est fonctionnelle et que la connexion à la base de données MariaDB est active.
 
-* **URL :** `/health`
-* **Méthode :** `GET`
+- **URL :** `/health`
+- **Méthode :** `GET`
 
 #### Réponses :
-* **`200 OK`** : API et base de données opérationnelles
+
+- **`200 OK`** : API et base de données opérationnelles
   ```json
   {
     "status": "ok"
   }
   ```
-* **`503 Service Unavailable`** : Problème de connexion avec la base de données
+
+- **`503 Service Unavailable`** : Problème de connexion avec la base de données
   ```json
   {
     "status": "ko"
@@ -61,48 +161,75 @@ Vérifie que l'API est fonctionnelle et que la connexion à MariaDB est active.
 
 ### 2. Lister les machines (`Devices`)
 
-Récupère la liste de toutes les machines enregistrées en base.
+Récupère la liste des machines enregistrées en base, avec possibilité de filtrer selon leur statut de connexion.
 
-* **URL :** `/api/devices`
-* **Méthode :** `GET`
+- **URL :** `/api/devices`
+- **Méthode :** `GET`
+
+#### Paramètres de requête (Query Params) :
+
+- `online` *(boolean, optionnel)* : Filtre les machines selon leur état de connexion (`true` / `1` pour les machines en ligne, `false` / `0` pour les machines hors ligne). Omis par défaut (retourne toutes les machines).
 
 #### Réponses :
-* **`200 OK`** :
+
+- **`200 OK`** :
   ```json
   [
     {
-      "id": "6b1a3ec7-67cb-4271-aa3e-db43488b18c1",
-      "hostname": "windows-dylan",
-      "os": "windows",
-      "platform": "Microsoft Windows 11 Home 10.0.26300.9711 Build 26300.9711",
-      "arch": "amd64"
+      "id": "98b61ed0-dad0-4ae6-8b04-a85d11620001",
+      "hostname": "arch-dylan",
+      "os": "linux",
+      "platform": "Arch Linux",
+      "arch": "amd64",
+      "cpu_cores": 6,
+      "ip_address": "192.168.1.186",
+      "agent_version": "0.1.2-ALPHA",
+      "is_online": true,
+      "last_seen_at": "2026-11-30T19:15:00.123456Z"
     }
   ]
   ```
-* **`503 Service Unavailable`** : Erreur lors de la récupération en base de données.
+
+- **`400 Bad Request`** : Valeur invalide pour le paramètre `online`.
+  ```json
+  {
+    "error": "paramètre 'online' invalide (attendu : true ou false)",
+    "code": "400"
+  }
+  ```
+
+- **`503 Service Unavailable`** : Erreur lors de la récupération en base de données.
 
 ---
 
 ### 3. Récupérer une machine par son ID
 
-* **URL :** `/api/devices/{id}`
-* **Méthode :** `GET`
+- **URL :** `/api/devices/{id}`
+- **Méthode :** `GET`
 
 #### Paramètres d'URL :
-* `id` *(string)* : L'UUID ou l'identifiant unique de la machine.
+
+- `id` *(string)* : L'UUID ou l'identifiant unique de la machine.
 
 #### Réponses :
-* **`200 OK`** :
+
+- **`200 OK`** :
   ```json
   {
-    "id": "6b1a3ec7-67cb-4271-aa3e-db43488b18c1",
-    "hostname": "windows-dylan",
-    "os": "windows",
-    "platform": "Microsoft Windows 11 Home 10.0.26300.9711 Build 26300.9711",
-    "arch": "amd64"
+    "id": "98b61ed0-dad0-4ae6-8b04-a85d11620001",
+    "hostname": "arch-dylan",
+    "os": "linux",
+    "platform": "Arch Linux",
+    "arch": "amd64",
+    "cpu_cores": 6,
+    "ip_address": "192.168.1.186",
+    "agent_version": "0.1.2-ALPHA",
+    "is_online": true,
+    "last_seen_at": "2026-11-30T19:15:00.123456Z"
   }
   ```
-* **`404 Not Found`** :
+
+- **`404 Not Found`** :
   ```json
   {
     "error": "machine introuvable",
@@ -112,75 +239,109 @@ Récupère la liste de toutes les machines enregistrées en base.
 
 ---
 
-### 4. Lister les rapports d'historique (`Reports`)
+### 4. Lister tous les rapports d'historique (`Reports`)
 
-Récupère l'ensemble des rapports de métriques enregistrés.
+Récupère l'ensemble des rapports de métriques enregistrés en base (triés par `send_at` décroissant).
 
-* **URL :** `/api/reports`
-* **Méthode :** `GET`
+- **URL :** `/api/reports`
+- **Méthode :** `GET`
 
 #### Réponses :
-* **`200 OK`** :
+
+- **`200 OK`** :
   ```json
   [
     {
-      "id": 1,
-      "send_at": "2026-11-09T22:29:36.2613398Z",
-      "device_id": "6b1a3ec7-67cb-4271-aa3e-db43488b18c1",
-      "ip_address": "192.168.1.186",
-      "agent_version": "0.0.1-ALPHA",
-      "uptime_second": 256,
-      "mem_usage_percent": 30,
-      "mem_used_bytes": 5243146240,
-      "mem_total_bytes": 17114173440,
-      "cpu_usage_percent": 8.88,
-      "cpu_cores": 6
+      "id": 42,
+      "device_id": "98b61ed0-dad0-4ae6-8b04-a85d11620001",
+      "send_at": "2026-11-30T19:15:00.123456Z",
+      "uptime_seconds": 3600,
+      "metrics": {
+        "cpu": {
+          "usage_percent": 36.2,
+          "cores": 6
+        },
+        "memory": {
+          "usage_percent": 44.5,
+          "used_bytes": 7430332416,
+          "total_bytes": 16684941312
+        },
+        "disk": [
+          {
+            "mount_point": "/",
+            "usage_percent": 40.9,
+            "used_bytes": 32577327104,
+            "total_bytes": 83955867648
+          }
+        ]
+      }
     }
   ]
   ```
 
 ---
 
-### 5. Récupérer un rapport d'historique par son ID
+### 5. Lister les rapports d'une machine spécifique
 
-* **URL :** `/api/reports/{id}`
-* **Méthode :** `GET`
+Récupère l'historique des rapports de métriques associés à une machine donnée.
+
+- **URL :** `/api/reports/{device_id}`
+- **Méthode :** `GET`
 
 #### Paramètres d'URL :
-* `id` *(string/int)* : L'ID de l'historique recherché.
+
+- `device_id` *(string)* : L'UUID ou l'identifiant unique de la machine.
 
 #### Réponses :
-* **`200 OK`** :
+
+- **`200 OK`** :
   ```json
-  {
-    "id": 1,
-    "send_at": "2026-11-09T22:29:36.2613398Z",
-    "device_id": "6b1a3ec7-67cb-4271-aa3e-db43488b18c1",
-    "ip_address": "192.168.1.186",
-    "agent_version": "0.0.1-ALPHA",
-    "uptime_second": 256,
-    "mem_usage_percent": 30,
-    "mem_used_bytes": 5243146240,
-    "mem_total_bytes": 17114173440,
-    "cpu_usage_percent": 8.88,
-    "cpu_cores": 6
-  }
+  [
+    {
+      "id": 42,
+      "device_id": "98b61ed0-dad0-4ae6-8b04-a85d11620001",
+      "send_at": "2026-11-30T19:15:00.123456Z",
+      "uptime_seconds": 3600,
+      "metrics": {
+        "cpu": {
+          "usage_percent": 36.2,
+          "cores": 6
+        },
+        "memory": {
+          "usage_percent": 44.5,
+          "used_bytes": 7430332416,
+          "total_bytes": 16684941312
+        },
+        "disk": [
+          {
+            "mount_point": "/",
+            "usage_percent": 40.9,
+            "used_bytes": 32577327104,
+            "total_bytes": 83955867648
+          }
+        ]
+      }
+    }
+  ]
   ```
-* **`404 Not Found`** :
+
+- **`404 Not Found`** :
   ```json
   {
-    "error": "report introuvable",
+    "error": "machine introuvable",
     "code": "404"
   }
   ```
 
 ---
 
-## Exemples d'intégration PHP (cURL)
+## Exemples d'intégration
 
-### Consommer l'API avec cURL (`GET /api/computers`)
+### Consommer l'API REST en PHP (cURL)
+
 ```php
-$ch = curl_init('http://localhost:8080/api/computers');
+// Récupérer uniquement les machines actuellement en ligne
+$ch = curl_init('http://localhost:8080/api/devices?online=true');
 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 curl_setopt($ch, CURLOPT_HTTPHEADER, ['Accept: application/json']);
 
@@ -189,11 +350,33 @@ $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 curl_close($ch);
 
 if ($httpCode === 200) {
-    $computers = json_decode($response, true);
-    foreach ($computers as $computer) {
-        echo "Machine : {$computer['hostname']} ({$computer['os']})\n";
+    $devices = json_decode($response, true);
+    foreach ($devices as $device) {
+        echo "Machine en ligne : {$device['hostname']} ({$device['os']})\n";
     }
 } else {
     echo "Erreur ($httpCode) : $response";
 }
+```
+
+### S'abonner au flux temps réel en JavaScript (`/ws/dashboard`)
+
+```javascript
+const ws = new WebSocket('ws://localhost:8080/ws/dashboard');
+
+ws.onmessage = (event) => {
+  const message = JSON.parse(event.data);
+
+  switch (message.type) {
+    case 'device_online':
+      console.log('Machine connectée :', message.payload);
+      break;
+    case 'device_offline':
+      console.log('Machine déconnectée :', message.payload);
+      break;
+    case 'new_report':
+      console.log('Nouvelles métriques :', message.payload);
+      break;
+  }
+};
 ```
