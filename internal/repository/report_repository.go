@@ -16,7 +16,7 @@ func NewReportRepository(db *sql.DB) *ReportRepository {
 	return &ReportRepository{db: db}
 }
 
-func (r *ReportRepository) UpsertDevice(ctx context.Context, req domain.RegisterMessage) error {
+func (r *ReportRepository) UpsertDeviceOnRegister(ctx context.Context, req domain.RegisterMessage) error {
 	query := `
     		INSERT INTO device (id, hostname, os, platform, arch, agent, ipaddress)
     		VALUES (?, ?, ?, ?, ?, ? ,?)  
@@ -33,7 +33,7 @@ func (r *ReportRepository) UpsertDevice(ctx context.Context, req domain.Register
 		req.Identity.Platform, req.Identity.Arch, req.Identity.AgentVersion,
 		req.Identity.IPAddress)
 	if err != nil {
-		return fmt.Errorf("échec de l'UPSERT device: %v", err)
+		return fmt.Errorf("échec de l'UPSERT (register) device: %v", err)
 	}
 
 	return nil

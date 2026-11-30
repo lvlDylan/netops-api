@@ -75,9 +75,11 @@ func (h *WebSocketHandler) HandleAgent(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			register.DeviceID = deviceID
-			if err = h.repo.SaveReport(ctx, register); err != nil {
+
+			if err = h.repo.UpsertDeviceOnRegister(ctx, register); err != nil {
 				h.logger.Error("erreur lors de la reception d'un register de %s: %v", deviceID, err)
 			}
+
 		case "heartbeat":
 			var heartbeat domain.HeartbeatMessage
 			if err := json.Unmarshal(message.Payload, &heartbeat); err != nil {
@@ -86,8 +88,9 @@ func (h *WebSocketHandler) HandleAgent(w http.ResponseWriter, r *http.Request) {
 			}
 			heartbeat.DeviceID = deviceID
 
-			pretty, _ := json.MarshalIndent(heartbeat, "", "  ")
-			h.logger.Debug("[HEARTBEAT] %s :\n%s", deviceID, pretty)
+			if err = h.repo.SaveHeartbeat(ctx, heartbeat); err != nil {
+				h.logger.Error("erreur lors de la reception d'un heartbeat de %s: %v", deviceID, err)
+			}
 		default:
 			h.logger.Error("type de message inconnu (%s): %s", deviceID, message.Type)
 		}
