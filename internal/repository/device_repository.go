@@ -78,7 +78,7 @@ func (r *DeviceRepository) GetDeviceByID(ctx context.Context, id string) (*domai
 	query := `SELECT id, hostname, os, platform, arch, cpu_cores, agent, ipaddress, is_online, last_seen FROM device WHERE id=?`
 	var device domain.Device
 
-	err := r.db.QueryRowContext(ctx, query, id).Scan(&device.ID, &device.Hostname, &device.OS, &device.Platform, &device.Arch, &device.AgentVersion, &device.IPAddress, &device.IsOnline, &device.LastSeenAt)
+	err := r.db.QueryRowContext(ctx, query, id).Scan(&device.ID, &device.Hostname, &device.OS, &device.Platform, &device.Arch, &device.CPUCores, &device.AgentVersion, &device.IPAddress, &device.IsOnline, &device.LastSeenAt)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
