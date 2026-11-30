@@ -17,7 +17,7 @@ func NewDeviceRepository(db *sql.DB) *DeviceRepository {
 }
 
 func (r *DeviceRepository) GetDevices(ctx context.Context) ([]domain.Device, error) {
-	query := `SELECT id, hostname, os, platform, arch, agent, ipaddress FROM device`
+	query := `SELECT id, hostname, os, platform, arch, cpu_cores, agent, ipaddress, is_online, last_seen FROM device`
 	rows, err := r.db.QueryContext(ctx, query)
 	if err != nil {
 		return nil, fmt.Errorf("erreur lors du SELECT device: %v", err)
@@ -27,7 +27,7 @@ func (r *DeviceRepository) GetDevices(ctx context.Context) ([]domain.Device, err
 	var devices []domain.Device
 	for rows.Next() {
 		var device domain.Device
-		err := rows.Scan(&device.ID, &device.Hostname, &device.OS, &device.Platform, &device.Arch, &device.AgentVersion, &device.IPAddress)
+		err := rows.Scan(&device.ID, &device.Hostname, &device.OS, &device.Platform, &device.Arch, &device.CPUCores, &device.AgentVersion, &device.IPAddress, &device.IsOnline, &device.LastSeenAt)
 		if err != nil {
 			return nil, fmt.Errorf("erreur lors du scan d'une ligne device: %v", err)
 		}
@@ -42,45 +42,43 @@ func (r *DeviceRepository) GetDevices(ctx context.Context) ([]domain.Device, err
 	return devices, nil
 }
 
-func (r *DeviceRepository) GetOnlineDevices(ctx context.Context) ([]domain.Device, error) {
+func (r *DeviceRepository) GetDevicesByOnlineStatus(ctx context.Context, online bool) ([]domain.Device, error) {
 	query := `
-    SELECT d.id, d.hostname, d.os, d.platform, d.arch
-	FROM device d
-	INNER JOIN (
-		SELECT device_id, MAX(send_at) AS last_report FROM report GROUP BY device_id
-	) latest
-    ON latest.device_id = d.id
-	WHERE latest.last_report > UTC_TIMESTAMP() - INTERVAL 4 MINUTE;
-	`
-	rows, err := r.db.QueryContext(ctx, query)
+		SELECT id, hostname, os, platform, arch, cpu_cores, agent, ipaddress, is_online, last_seen
+		FROM device
+		WHERE is_online = ?`
+	rows, err := r.db.QueryContext(ctx, query, online)
 	if err != nil {
-		return nil, fmt.Errorf("erreur lors du SELECT device: %v", err)
+		return nil, fmt.Errorf("erreur lors du SELECT device (is_online): %v", err)
 	}
 	defer rows.Close()
 
-	var devices []domain.Device
+	devices := make([]domain.Device, 0)
 	for rows.Next() {
 		var device domain.Device
-		err := rows.Scan(&device.ID, &device.Hostname, &device.OS, &device.Platform, &device.Arch)
+		err := rows.Scan(
+			&device.ID, &device.Hostname, &device.OS, &device.Platform,
+			&device.Arch, &device.CPUCores, &device.AgentVersion,
+			&device.IPAddress, &device.IsOnline, &device.LastSeenAt,
+		)
 		if err != nil {
-			return nil, fmt.Errorf("erreur lors du scan d'une ligne device: %v", err)
+			return nil, fmt.Errorf("erreur lors du scan d'une ligne device: %w", err)
 		}
-
 		devices = append(devices, device)
 	}
 
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("erreur lors de l'itération sur les lignes: %v", err)
+		return nil, fmt.Errorf("erreur lors de l'itération sur les lignes: %w", err)
 	}
 
 	return devices, nil
 }
 
 func (r *DeviceRepository) GetDeviceByID(ctx context.Context, id string) (*domain.Device, error) {
-	query := `SELECT id, hostname, os, platform, arch, agent, ipaddress FROM device WHERE id=?`
+	query := `SELECT id, hostname, os, platform, arch, cpu_cores, agent, ipaddress, is_online, last_seen FROM device WHERE id=?`
 	var device domain.Device
 
-	err := r.db.QueryRowContext(ctx, query, id).Scan(&device.ID, &device.Hostname, &device.OS, &device.Platform, &device.Arch, &device.AgentVersion, &device.IPAddress)
+	err := r.db.QueryRowContext(ctx, query, id).Scan(&device.ID, &device.Hostname, &device.OS, &device.Platform, &device.Arch, &device.AgentVersion, &device.IPAddress, &device.IsOnline, &device.LastSeenAt)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
