@@ -1,6 +1,6 @@
 # NetOps API - Documentation de l'API
 
-Cette API permet de diffuser en temps réel (via WebSocket) et de consulter à la demande (via REST) l'état et les métriques des machines supervisées.
+Cette API permet de diffuser en temps réel (via WebSocket) et de consulter à la demande (via REST) l'état, les métriques fines et les moyennes horaires des machines supervisées.
 
 - **Base URL HTTP :** `http://<server-host>:8080`
 - **Base URL WebSocket :** `ws://<server-host>:8080`
@@ -37,8 +37,10 @@ Toutes les erreurs HTTP renvoyées par l'API partagent la même structure JSON :
 | `GET` | `/health` | Vérifie l'état de l'API et la connexion à la base de données |
 | `GET` | `/api/devices` | Liste les machines enregistrées (filtrable via `?online=true` ou `?online=false`) |
 | `GET` | `/api/devices/{id}` | Récupère les détails d'une machine spécifique par son ID |
-| `GET` | `/api/reports` | Liste l'ensemble des rapports de métriques enregistrés |
-| `GET` | `/api/reports/{device_id}` | Liste l'historique des rapports d'une machine spécifique |
+| `GET` | `/api/reports` | Liste l'ensemble des rapports de métriques fines enregistrés |
+| `GET` | `/api/reports/{device_id}` | Liste l'historique récent des rapports fins d'une machine spécifique |
+| `GET` | `/api/reports/averages` | Liste l'ensemble des moyennes horaires enregistrées |
+| `GET` | `/api/reports/averages/{device_id}` | Liste l'historique des moyennes horaires d'une machine spécifique |
 
 ---
 
@@ -239,9 +241,9 @@ Récupère la liste des machines enregistrées en base, avec possibilité de fil
 
 ---
 
-### 4. Lister tous les rapports d'historique (`Reports`)
+### 4. Lister tous les rapports fins (`Reports`)
 
-Récupère l'ensemble des rapports de métriques enregistrés en base (triés par `send_at` décroissant).
+Récupère l'ensemble des rapports de métriques fines enregistrés en base (triés par `send_at` décroissant). Utile pour initialiser les graphiques temps réel à l'ouverture du dashboard.
 
 - **URL :** `/api/reports`
 - **Méthode :** `GET`
@@ -281,9 +283,9 @@ Récupère l'ensemble des rapports de métriques enregistrés en base (triés pa
 
 ---
 
-### 5. Lister les rapports d'une machine spécifique
+### 5. Lister les rapports fins d'une machine spécifique
 
-Récupère l'historique des rapports de métriques associés à une machine donnée.
+Récupère l'historique récent des rapports de métriques fines associés à une machine donnée.
 
 - **URL :** `/api/reports/{device_id}`
 - **Méthode :** `GET`
@@ -321,6 +323,86 @@ Récupère l'historique des rapports de métriques associés à une machine donn
           }
         ]
       }
+    }
+  ]
+  ```
+
+- **`404 Not Found`** :
+  ```json
+  {
+    "error": "machine introuvable",
+    "code": "404"
+  }
+  ```
+
+---
+
+### 6. Lister toutes les moyennes horaires (`Averages`)
+
+Récupère l'ensemble des agrégations horaires (CPU, mémoire et partitions disque) calculées sur des fenêtres d'une heure.
+
+- **URL :** `/api/averages`
+- **Méthode :** `GET`
+
+#### Réponses :
+
+- **`200 OK`** :
+  ```json
+  [
+    {
+      "id": 12,
+      "device_id": "98b61ed0-dad0-4ae6-8b04-a85d11620001",
+      "period_start": "2026-11-30T18:00:00Z",
+      "mem_usage_percent": 43.8,
+      "cpu_usage_percent": 31.4,
+      "disks": [
+        {
+          "mountpoint": "/",
+          "usage_percent": 40.9
+        },
+        {
+          "mountpoint": "/home",
+          "usage_percent": 46.9
+        }
+      ]
+    }
+  ]
+  ```
+
+---
+
+### 7. Lister les moyennes horaires d'une machine spécifique
+
+Récupère l'historique longue durée des moyennes horaires pour une machine donnée (trié par `period_start` décroissant).
+
+- **URL :** `/api/averages/{device_id}`
+- **Méthode :** `GET`
+
+#### Paramètres d'URL :
+
+- `device_id` *(string)* : L'UUID ou l'identifiant unique de la machine.
+
+#### Réponses :
+
+- **`200 OK`** :
+  ```json
+  [
+    {
+      "id": 12,
+      "device_id": "98b61ed0-dad0-4ae6-8b04-a85d11620001",
+      "period_start": "2026-11-30T18:00:00Z",
+      "mem_usage_percent": 43.8,
+      "cpu_usage_percent": 31.4,
+      "disks": [
+        {
+          "mountpoint": "/",
+          "usage_percent": 40.9
+        },
+        {
+          "mountpoint": "/home",
+          "usage_percent": 46.9
+        }
+      ]
     }
   ]
   ```
