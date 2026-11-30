@@ -23,7 +23,8 @@ func NewRouter(logger *logging.Logger,
 	apiMux.HandleFunc("GET /devices/online", deviceHandler.GetOnlineDevices)
 
 	apiMux.HandleFunc("GET /reports", reportHandler.GetReport)
-	apiMux.HandleFunc("GET /report/{id}", reportHandler.GetReportByID)
+	//Deprecated
+	//apiMux.HandleFunc("GET /report/{id}", reportHandler.GetReportByID)
 	apiMux.HandleFunc("GET /reports/{deviceID}", reportHandler.GetReportByDeviceID)
 
 	// Deprecated -- Now using WebSocket communication

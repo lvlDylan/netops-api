@@ -105,16 +105,16 @@ func (h *WebSocketHandler) HandleAgent(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 
+			if heartbeat.Metrics.DiskMetrics == nil {
+				heartbeat.Metrics.DiskMetrics = make([]domain.DiskMetrics, 0)
+			}
+
 			h.broadcaster.Broadcast("new_report", domain.Report{
-				ID:              int(reportID),
-				SendAt:          heartbeat.SendAt,
-				DeviceID:        deviceID,
-				UptimeSeconds:   heartbeat.UptimeSeconds,
-				MemUsagePercent: heartbeat.Metrics.MemoryMetrics.UsagePercent,
-				MemUsedBytes:    heartbeat.Metrics.MemoryMetrics.UsedBytes,
-				MemTotalBytes:   heartbeat.Metrics.MemoryMetrics.TotalBytes,
-				CPUUsagePercent: heartbeat.Metrics.CPUMetrics.UsagePercent,
-				CPUCores:        heartbeat.Metrics.CPUMetrics.Cores,
+				ID:            int(reportID),
+				SendAt:        heartbeat.SendAt,
+				DeviceID:      deviceID,
+				UptimeSeconds: heartbeat.Metrics.UptimeSeconds,
+				Metrics:       heartbeat.Metrics,
 			})
 			return
 		default:

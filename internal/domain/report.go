@@ -6,15 +6,11 @@ import (
 )
 
 type Report struct {
-	ID              int       `json:"id"`
-	SendAt          time.Time `json:"send_at"`
-	DeviceID        string    `json:"device_id"`
-	UptimeSeconds   uint64    `json:"uptime_second"`
-	MemUsagePercent float64   `json:"mem_usage_percent"`
-	MemUsedBytes    uint64    `json:"mem_used_bytes"`
-	MemTotalBytes   uint64    `json:"mem_total_bytes"`
-	CPUUsagePercent float64   `json:"cpu_usage_percent"`
-	CPUCores        int       `json:"cpu_cores"`
+	ID            int       `json:"id"`
+	SendAt        time.Time `json:"send_at"`
+	DeviceID      string    `json:"device_id"`
+	UptimeSeconds uint64    `json:"uptime_second"`
+	Metrics       Metrics   `json:"metrics"`
 }
 
 type Identity struct {
@@ -45,7 +41,7 @@ type DiskMetrics struct {
 }
 
 type Metrics struct {
-	UptimeSeconds uint64        `json:"uptime_seconds"`
+	UptimeSeconds uint64        `json:"-"`
 	CPUMetrics    CPUMetrics    `json:"cpu"`
 	MemoryMetrics MemoryMetrics `json:"memory"`
 	DiskMetrics   []DiskMetrics `json:"disk"`

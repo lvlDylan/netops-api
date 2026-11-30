@@ -3,9 +3,9 @@ package repository
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"netops-api/internal/domain"
+	"strings"
 )
 
 type ReportRepository struct {
@@ -106,77 +106,103 @@ func (r *ReportRepository) SaveHeartbeat(ctx context.Context, req domain.Heartbe
 }
 
 func (r *ReportRepository) GetReports(ctx context.Context) ([]domain.Report, error) {
-	query := `SELECT id, send_at, device_id, uptime_seconds, mem_usage_percent, mem_used_bytes, mem_total_bytes, cpu_usage_percent, cpu_cores FROM report`
-	rows, err := r.db.QueryContext(ctx, query)
-	if err != nil {
-		return nil, fmt.Errorf("erreur lors du SELECT report: %v", err)
-	}
-	defer rows.Close()
-
-	var reports []domain.Report
-	for rows.Next() {
-		var report domain.Report
-		err := rows.Scan(
-			&report.ID, &report.SendAt, &report.DeviceID,
-			&report.UptimeSeconds, &report.MemUsagePercent, &report.MemUsedBytes,
-			&report.MemTotalBytes, &report.CPUUsagePercent, &report.CPUCores)
-		if err != nil {
-			return nil, fmt.Errorf("erreur lors du scan d'une ligne report: %v", err)
-		}
-
-		reports = append(reports, report)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("erreur lors de l'itération sur les lignes: %v", err)
-	}
-
-	return reports, nil
-}
-
-func (r *ReportRepository) GetReportByID(ctx context.Context, id string) (*domain.Report, error) {
-	query := `SELECT id, send_at, device_id, uptime_seconds, mem_usage_percent, mem_used_bytes, mem_total_bytes, cpu_usage_percent, cpu_cores FROM report WHERE id = ?`
-	var report domain.Report
-
-	err := r.db.QueryRowContext(ctx, query, id).Scan(
-		&report.ID, &report.SendAt, &report.DeviceID,
-		&report.UptimeSeconds, &report.MemUsagePercent, &report.MemUsedBytes,
-		&report.MemTotalBytes, &report.CPUUsagePercent, &report.CPUCores,
-	)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, nil
-		}
-		return nil, fmt.Errorf("erreur lors de la récupération d'un report: %v", err)
-	}
-
-	return &report, nil
+	query := `
+		SELECT id, send_at, device_id, uptime_seconds,
+		       mem_usage_percent, mem_used_bytes, mem_total_bytes,
+		       cpu_usage_percent, cpu_cores
+		FROM report
+		ORDER BY send_at DESC`
+	return r.fetchReports(ctx, query)
 }
 
 func (r *ReportRepository) GetReportByDeviceID(ctx context.Context, deviceID string) ([]domain.Report, error) {
-	query := `SELECT id, send_at, device_id, uptime_seconds, mem_usage_percent, mem_used_bytes, mem_total_bytes, cpu_usage_percent, cpu_cores FROM report WHERE device_id = ?`
-	rows, err := r.db.QueryContext(ctx, query, deviceID)
+	query := `
+		SELECT id, send_at, device_id, uptime_seconds,
+		       mem_usage_percent, mem_used_bytes, mem_total_bytes,
+		       cpu_usage_percent, cpu_cores
+		FROM report
+		WHERE device_id = ?
+		ORDER BY send_at DESC`
+	return r.fetchReports(ctx, query, deviceID)
+}
+
+func (r *ReportRepository) fetchReports(ctx context.Context, query string, args ...any) ([]domain.Report, error) {
+	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
-		return nil, fmt.Errorf("erreur lors du SELECT report: %v", err)
+		return nil, fmt.Errorf("erreur lors du SELECT report: %w", err)
 	}
 	defer rows.Close()
 
-	var reports []domain.Report
+	reports := make([]domain.Report, 0)
+	var reportIDs []int
+	indexByID := make(map[int]int)
+
 	for rows.Next() {
-		var report domain.Report
+		var rep domain.Report
+		rep.Metrics.DiskMetrics = make([]domain.DiskMetrics, 0)
+
 		err := rows.Scan(
-			&report.ID, &report.SendAt, &report.DeviceID,
-			&report.UptimeSeconds, &report.MemUsagePercent, &report.MemUsedBytes,
-			&report.MemTotalBytes, &report.CPUUsagePercent, &report.CPUCores)
+			&rep.ID,
+			&rep.SendAt,
+			&rep.DeviceID,
+			&rep.UptimeSeconds,
+			&rep.Metrics.MemoryMetrics.UsagePercent,
+			&rep.Metrics.MemoryMetrics.UsedBytes,
+			&rep.Metrics.MemoryMetrics.TotalBytes,
+			&rep.Metrics.CPUMetrics.UsagePercent,
+			&rep.Metrics.CPUMetrics.Cores,
+		)
 		if err != nil {
-			return nil, fmt.Errorf("erreur lors du scan d'une ligne report: %v", err)
+			return nil, fmt.Errorf("erreur lors du scan d'une ligne report: %w", err)
 		}
 
-		reports = append(reports, report)
+		indexByID[rep.ID] = len(reports)
+		reports = append(reports, rep)
+		reportIDs = append(reportIDs, rep.ID)
 	}
 
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("erreur lors de l'itération sur les lignes: %v", err)
+		return nil, fmt.Errorf("erreur lors de l'itération sur les lignes: %w", err)
+	}
+
+	if len(reports) == 0 {
+		return reports, nil
+	}
+
+	placeholders := make([]string, len(reportIDs))
+	diskArgs := make([]any, len(reportIDs))
+	for i, id := range reportIDs {
+		placeholders[i] = "?"
+		diskArgs[i] = id
+	}
+
+	diskQuery := fmt.Sprintf(
+		`SELECT report_id, mountpoint, usage_percent, used_bytes, total_bytes
+		 FROM disk
+		 WHERE report_id IN (%s)`,
+		strings.Join(placeholders, ","),
+	)
+
+	diskRows, err := r.db.QueryContext(ctx, diskQuery, diskArgs...)
+	if err != nil {
+		return nil, fmt.Errorf("erreur lors du SELECT disk: %w", err)
+	}
+	defer diskRows.Close()
+
+	for diskRows.Next() {
+		var reportID int
+		var d domain.DiskMetrics
+		if err := diskRows.Scan(&reportID, &d.MountPoint, &d.UsagePercent, &d.UsedBytes, &d.TotalBytes); err != nil {
+			return nil, fmt.Errorf("erreur lors du scan d'une ligne disk: %w", err)
+		}
+
+		if idx, ok := indexByID[reportID]; ok {
+			reports[idx].Metrics.DiskMetrics = append(reports[idx].Metrics.DiskMetrics, d)
+		}
+	}
+
+	if err := diskRows.Err(); err != nil {
+		return nil, fmt.Errorf("erreur lors de l'itération sur disk: %w", err)
 	}
 
 	return reports, nil

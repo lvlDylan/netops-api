@@ -7,7 +7,9 @@ import (
 )
 
 func (h *WebSocketHandler) HandleDashboard(w http.ResponseWriter, r *http.Request) {
-	conn, err := websocket.Accept(w, r, nil)
+	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
+		InsecureSkipVerify: true,
+	})
 	if err != nil {
 		h.logger.Error("erreur lors d'une connection WebSocket dashboard: %v", err)
 		return
