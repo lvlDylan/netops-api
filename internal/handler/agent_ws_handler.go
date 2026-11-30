@@ -121,11 +121,10 @@ func (h *WebSocketHandler) HandleAgent(w http.ResponseWriter, r *http.Request) {
 			}
 
 			h.broadcaster.Broadcast("new_report", domain.Report{
-				ID:            int(reportID),
-				SendAt:        heartbeat.SendAt,
-				DeviceID:      deviceID,
-				UptimeSeconds: heartbeat.Metrics.UptimeSeconds,
-				Metrics:       heartbeat.Metrics,
+				ID:       int(reportID),
+				SendAt:   heartbeat.SendAt,
+				DeviceID: deviceID,
+				Metrics:  heartbeat.Metrics,
 			})
 		default:
 			h.logger.Error("type de message inconnu (%s): %s", deviceID, message.Type)

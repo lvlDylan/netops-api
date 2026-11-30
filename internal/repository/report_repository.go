@@ -163,7 +163,7 @@ func (r *ReportRepository) fetchReports(ctx context.Context, query string, args 
 			&rep.ID,
 			&rep.SendAt,
 			&rep.DeviceID,
-			&rep.UptimeSeconds,
+			&rep.Metrics.UptimeSeconds,
 			&rep.Metrics.MemoryMetrics.UsagePercent,
 			&rep.Metrics.MemoryMetrics.UsedBytes,
 			&rep.Metrics.MemoryMetrics.TotalBytes,

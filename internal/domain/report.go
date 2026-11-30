@@ -6,11 +6,10 @@ import (
 )
 
 type Report struct {
-	ID            int       `json:"id"`
-	SendAt        time.Time `json:"send_at"`
-	DeviceID      string    `json:"device_id"`
-	UptimeSeconds uint64    `json:"uptime_second"`
-	Metrics       Metrics   `json:"metrics"`
+	ID       int       `json:"id"`
+	SendAt   time.Time `json:"send_at"`
+	DeviceID string    `json:"device_id"`
+	Metrics  Metrics   `json:"metrics"`
 }
 
 type Identity struct {
