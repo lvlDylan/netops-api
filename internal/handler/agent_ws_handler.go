@@ -35,7 +35,8 @@ func (h *WebSocketHandler) HandleAgent(w http.ResponseWriter, r *http.Request) {
 	userAgent := r.Header.Get("X-User-Agent")
 	authorization := r.Header.Get("X-Netops-Authorization")
 
-	if deviceID == "" || userAgent != "netops-agent" || authorization == h.authorization {
+	if deviceID == "" || userAgent != "netops-agent" || authorization != h.authorization {
+		h.logger.Debug("(agent) %s -- (serveur) %s", authorization, h.authorization)
 		h.logger.Error("tentative de connexion au websocket non autorisée")
 		respondWithError(w, http.StatusUnauthorized, "agent non autorisé")
 		return
@@ -47,14 +48,21 @@ func (h *WebSocketHandler) HandleAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer conn.CloseNow()
+	defer func() {
+		err := h.repo.SetOffline(context.Background(), deviceID)
+		if err != nil {
+			h.logger.Error("erreur lors du passage à offline: %v", err)
+		}
+	}()
 
 	conn.SetReadLimit(1 << 20)
 
 	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
 	go h.keepAlive(ctx, cancel, conn)
 
 	for {
-		_, data, err := conn.Read(r.Context())
+		_, data, err := conn.Read(ctx)
 		if err != nil {
 			if websocket.CloseStatus(err) == websocket.StatusNormalClosure || websocket.CloseStatus(err) == websocket.StatusGoingAway {
 				h.logger.Debug("client websocket déconnecté normalement")
@@ -116,7 +124,6 @@ func (h *WebSocketHandler) HandleAgent(w http.ResponseWriter, r *http.Request) {
 				UptimeSeconds: heartbeat.Metrics.UptimeSeconds,
 				Metrics:       heartbeat.Metrics,
 			})
-			return
 		default:
 			h.logger.Error("type de message inconnu (%s): %s", deviceID, message.Type)
 		}

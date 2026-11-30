@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"netops-api/internal/domain"
 	"strings"
+	"time"
 )
 
 type ReportRepository struct {
@@ -16,22 +17,35 @@ func NewReportRepository(db *sql.DB) *ReportRepository {
 	return &ReportRepository{db: db}
 }
 
+func (r *ReportRepository) SetOffline(ctx context.Context, deviceID string) error {
+	query := `UPDATE device SET is_online = FALSE, last_seen = UTC_TIMESTAMP(6) WHERE id = ?`
+	_, err := r.db.ExecContext(ctx, query, deviceID)
+	if err != nil {
+		return fmt.Errorf("erreur lors du passage à offline dans la base de données: %v", err)
+	}
+
+	return nil
+}
+
 func (r *ReportRepository) UpsertDeviceOnRegister(ctx context.Context, req domain.RegisterMessage) error {
 	query := `
-    		INSERT INTO device (id, hostname, os, platform, arch, agent, ipaddress)
-    		VALUES (?, ?, ?, ?, ?, ? ,?)  
+    		INSERT INTO device (id, hostname, os, platform, arch, cpu_cores, agent, ipaddress, is_online, last_seen)
+    		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)  
     		ON DUPLICATE KEY UPDATE
     		hostname = VALUES(hostname),
     		os = VALUES(os),
+    		cpu_cores = VALUES(cpu_cores),
     		platform = VALUES(platform),
     		arch = VALUES(arch),
     		agent = VALUES(agent),
-    		ipaddress = VALUES(ipaddress)
+    		ipaddress = VALUES(ipaddress),
+    		is_online = TRUE,
+    		last_seen = UTC_TIMESTAMP(6);
     		`
 	_, err := r.db.ExecContext(ctx, query,
 		req.DeviceID, req.Identity.Hostname, req.Identity.OS,
-		req.Identity.Platform, req.Identity.Arch, req.Identity.AgentVersion,
-		req.Identity.IPAddress)
+		req.Identity.Platform, req.Identity.Arch, req.Identity.CPUCores, req.Identity.AgentVersion,
+		req.Identity.IPAddress, true, time.Now())
 	if err != nil {
 		return fmt.Errorf("échec de l'UPSERT (register) device: %v", err)
 	}
@@ -48,12 +62,17 @@ func (r *ReportRepository) SaveHeartbeat(ctx context.Context, req domain.Heartbe
 		_ = tx.Rollback()
 	}()
 
+	deviceQuery := `UPDATE device SET is_online = TRUE, last_seen = UTC_TIMESTAMP(6) WHERE id = ?`
+	if _, err := tx.ExecContext(ctx, deviceQuery, req.DeviceID); err != nil {
+		return 0, fmt.Errorf("erreur lors de l'update last_seen & is_online: %v", err)
+	}
+
 	reportQuery := `
 		INSERT INTO report (
 			send_at, device_id, uptime_seconds,
 			mem_usage_percent, mem_used_bytes, mem_total_bytes,
-			cpu_usage_percent, cpu_cores
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+			cpu_usage_percent
+		) VALUES (?, ?, ?, ?, ?, ?, ?);
 	`
 	res, err := tx.ExecContext(ctx, reportQuery,
 		req.SendAt,
@@ -63,7 +82,6 @@ func (r *ReportRepository) SaveHeartbeat(ctx context.Context, req domain.Heartbe
 		req.Metrics.MemoryMetrics.UsedBytes,
 		req.Metrics.MemoryMetrics.TotalBytes,
 		req.Metrics.CPUMetrics.UsagePercent,
-		req.Metrics.CPUMetrics.Cores,
 	)
 	if err != nil {
 		return 0, fmt.Errorf("échec de l'INSERT report: %w", err)
@@ -109,7 +127,7 @@ func (r *ReportRepository) GetReports(ctx context.Context) ([]domain.Report, err
 	query := `
 		SELECT id, send_at, device_id, uptime_seconds,
 		       mem_usage_percent, mem_used_bytes, mem_total_bytes,
-		       cpu_usage_percent, cpu_cores
+		       cpu_usage_percent
 		FROM report
 		ORDER BY send_at DESC`
 	return r.fetchReports(ctx, query)
@@ -119,7 +137,7 @@ func (r *ReportRepository) GetReportByDeviceID(ctx context.Context, deviceID str
 	query := `
 		SELECT id, send_at, device_id, uptime_seconds,
 		       mem_usage_percent, mem_used_bytes, mem_total_bytes,
-		       cpu_usage_percent, cpu_cores
+		       cpu_usage_percent
 		FROM report
 		WHERE device_id = ?
 		ORDER BY send_at DESC`
@@ -150,7 +168,6 @@ func (r *ReportRepository) fetchReports(ctx context.Context, query string, args 
 			&rep.Metrics.MemoryMetrics.UsedBytes,
 			&rep.Metrics.MemoryMetrics.TotalBytes,
 			&rep.Metrics.CPUMetrics.UsagePercent,
-			&rep.Metrics.CPUMetrics.Cores,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("erreur lors du scan d'une ligne report: %w", err)

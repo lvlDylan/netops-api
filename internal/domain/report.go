@@ -18,13 +18,13 @@ type Identity struct {
 	OS           string `json:"os"`
 	Platform     string `json:"platform"`
 	Arch         string `json:"arch"`
+	CPUCores     int    `json:"cpu_cores"`
 	IPAddress    string `json:"ip_address"`
 	AgentVersion string `json:"agent_version"`
 }
 
 type CPUMetrics struct {
 	UsagePercent float64 `json:"usage_percent"`
-	Cores        int     `json:"cores"`
 }
 
 type MemoryMetrics struct {
