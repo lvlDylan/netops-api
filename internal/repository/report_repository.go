@@ -39,10 +39,10 @@ func (r *ReportRepository) UpsertDeviceOnRegister(ctx context.Context, req domai
 	return nil
 }
 
-func (r *ReportRepository) SaveHeartbeat(ctx context.Context, req domain.HeartbeatMessage) error {
+func (r *ReportRepository) SaveHeartbeat(ctx context.Context, req domain.HeartbeatMessage) (int64, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("impossible de démarrer la transaction: %w", err)
+		return 0, fmt.Errorf("impossible de démarrer la transaction: %w", err)
 	}
 	defer func() {
 		_ = tx.Rollback()
@@ -66,12 +66,12 @@ func (r *ReportRepository) SaveHeartbeat(ctx context.Context, req domain.Heartbe
 		req.Metrics.CPUMetrics.Cores,
 	)
 	if err != nil {
-		return fmt.Errorf("échec de l'INSERT report: %w", err)
+		return 0, fmt.Errorf("échec de l'INSERT report: %w", err)
 	}
 
 	reportID, err := res.LastInsertId()
 	if err != nil {
-		return fmt.Errorf("impossible de récupérer report_id: %w", err)
+		return 0, fmt.Errorf("impossible de récupérer report_id: %w", err)
 	}
 
 	if len(req.Metrics.DiskMetrics) > 0 {
@@ -81,7 +81,7 @@ func (r *ReportRepository) SaveHeartbeat(ctx context.Context, req domain.Heartbe
 		`
 		stmt, err := tx.PrepareContext(ctx, diskQuery)
 		if err != nil {
-			return fmt.Errorf("erreur de préparation statement disk: %w", err)
+			return 0, fmt.Errorf("erreur de préparation statement disk: %w", err)
 		}
 		defer stmt.Close()
 
@@ -93,16 +93,16 @@ func (r *ReportRepository) SaveHeartbeat(ctx context.Context, req domain.Heartbe
 				d.UsedBytes,
 				d.TotalBytes,
 			); err != nil {
-				return fmt.Errorf("échec d'insertion du disque %s: %w", d.MountPoint, err)
+				return 0, fmt.Errorf("échec d'insertion du disque %s: %w", d.MountPoint, err)
 			}
 		}
 	}
 
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("échec du commit transaction: %w", err)
+		return 0, fmt.Errorf("échec du commit transaction: %w", err)
 	}
 
-	return nil
+	return reportID, nil
 }
 
 func (r *ReportRepository) GetReports(ctx context.Context) ([]domain.Report, error) {

@@ -6,6 +6,7 @@ import (
 	"netops-api/internal/config"
 	"netops-api/internal/handler"
 	"netops-api/internal/logging"
+	"netops-api/internal/realtime"
 	"netops-api/internal/repository"
 )
 
@@ -34,10 +35,11 @@ func main() {
 
 	reportRepo := repository.NewReportRepository(db)
 	deviceRepo := repository.NewDeviceRepository(db)
+	broadcaster := realtime.NewBroadcaster(logger)
 
 	deviceHandler := handler.NewDeviceHandler(logger, deviceRepo)
 	reportHandler := handler.NewReportHandler(logger, reportRepo)
-	websocketHandler := handler.NewWsHandler(logger, reportRepo, cfg.Authorization)
+	websocketHandler := handler.NewWsHandler(broadcaster, logger, reportRepo, cfg.Authorization)
 
 	healthHandler := handler.NewHealthHandler(logger, db)
 

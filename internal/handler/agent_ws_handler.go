@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"netops-api/internal/domain"
 	"netops-api/internal/logging"
+	"netops-api/internal/realtime"
 	"netops-api/internal/repository"
 	"time"
 
@@ -15,11 +16,13 @@ import (
 type WebSocketHandler struct {
 	logger        *logging.Logger
 	repo          *repository.ReportRepository
+	broadcaster   *realtime.Broadcaster
 	authorization string
 }
 
-func NewWsHandler(logger *logging.Logger, repo *repository.ReportRepository, authorization string) *WebSocketHandler {
+func NewWsHandler(broadcaster *realtime.Broadcaster, logger *logging.Logger, repo *repository.ReportRepository, authorization string) *WebSocketHandler {
 	return &WebSocketHandler{
+		broadcaster:   broadcaster,
 		logger:        logger,
 		repo:          repo,
 		authorization: authorization,
@@ -76,6 +79,14 @@ func (h *WebSocketHandler) HandleAgent(w http.ResponseWriter, r *http.Request) {
 			}
 			register.DeviceID = deviceID
 
+			h.broadcaster.Broadcast("device_online", map[string]any{
+				"device_id":  deviceID,
+				"hostname":   register.Identity.Hostname,
+				"os":         register.Identity.OS,
+				"platform":   register.Identity.Platform,
+				"arch":       register.Identity.Arch,
+				"ip_address": register.Identity.IPAddress,
+			})
 			if err = h.repo.UpsertDeviceOnRegister(ctx, register); err != nil {
 				h.logger.Error("erreur lors de la reception d'un register de %s: %v", deviceID, err)
 			}
@@ -88,9 +99,24 @@ func (h *WebSocketHandler) HandleAgent(w http.ResponseWriter, r *http.Request) {
 			}
 			heartbeat.DeviceID = deviceID
 
-			if err = h.repo.SaveHeartbeat(ctx, heartbeat); err != nil {
+			reportID, err := h.repo.SaveHeartbeat(ctx, heartbeat)
+			if err != nil {
 				h.logger.Error("erreur lors de la reception d'un heartbeat de %s: %v", deviceID, err)
+				return
 			}
+
+			h.broadcaster.Broadcast("new_report", domain.Report{
+				ID:              int(reportID),
+				SendAt:          heartbeat.SendAt,
+				DeviceID:        deviceID,
+				UptimeSeconds:   heartbeat.UptimeSeconds,
+				MemUsagePercent: heartbeat.Metrics.MemoryMetrics.UsagePercent,
+				MemUsedBytes:    heartbeat.Metrics.MemoryMetrics.UsedBytes,
+				MemTotalBytes:   heartbeat.Metrics.MemoryMetrics.TotalBytes,
+				CPUUsagePercent: heartbeat.Metrics.CPUMetrics.UsagePercent,
+				CPUCores:        heartbeat.Metrics.CPUMetrics.Cores,
+			})
+			return
 		default:
 			h.logger.Error("type de message inconnu (%s): %s", deviceID, message.Type)
 		}

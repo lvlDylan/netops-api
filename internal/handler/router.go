@@ -15,6 +15,7 @@ func NewRouter(logger *logging.Logger,
 
 	mainMux.HandleFunc("GET /health", healthHandler.Check)
 	mainMux.HandleFunc("GET /ws/agent", websocketHandler.HandleAgent)
+	mainMux.HandleFunc("GET /ws/dashboard", websocketHandler.HandleDashboard)
 
 	apiMux := http.NewServeMux()
 	apiMux.HandleFunc("GET /devices", deviceHandler.GetDevices)
