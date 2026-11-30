@@ -41,7 +41,7 @@ type DiskMetrics struct {
 }
 
 type Metrics struct {
-	UptimeSeconds uint64        `json:"-"`
+	UptimeSeconds uint64        `json:"uptime_seconds"`
 	CPUMetrics    CPUMetrics    `json:"cpu"`
 	MemoryMetrics MemoryMetrics `json:"memory"`
 	DiskMetrics   []DiskMetrics `json:"disk"`
