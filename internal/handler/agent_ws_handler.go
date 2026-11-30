@@ -65,6 +65,9 @@ func (h *WebSocketHandler) HandleAgent(w http.ResponseWriter, r *http.Request) {
 		_, data, err := conn.Read(ctx)
 		if err != nil {
 			if websocket.CloseStatus(err) == websocket.StatusNormalClosure || websocket.CloseStatus(err) == websocket.StatusGoingAway {
+				h.broadcaster.Broadcast("device_offline", map[string]any{
+					"device_id": deviceID,
+				})
 				h.logger.Debug("client websocket déconnecté normalement")
 				return
 			}
